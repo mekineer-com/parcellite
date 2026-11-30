@@ -622,7 +622,8 @@ void check_clipboards(gint mode)
 				break;
 		}
 	}
-	ptext=update_clipboard(primary, NULL, H_MODE_CHECK);
+	/**copy: owner_change can replace primary's text while we wait on CLIPBOARD  */
+	ptext=g_strdup(update_clipboard(primary, NULL, H_MODE_CHECK));
 	ctext=update_clipboard(clipboard, ptext, H_MODE_CHECK);
 	
 	/*g_printf("pt=%s,ct=%s\n",ptext,ctext); */
@@ -643,7 +644,7 @@ void check_clipboards(gint mode)
 		  
 	}	
 done:	
-	return;
+	g_free(ptext);
 }
 #ifdef HAVE_APPINDICATOR
 /***************************************************************************/
@@ -691,6 +692,17 @@ gboolean check_clipboards_tic(gpointer data)
 	
 #endif
 	return TRUE;
+}
+/***************************************************************************/
+/** Check a clipboard as soon as its owner changes. An owner that exits while we
+wait for its reply leaves GTK waiting about 30 s, and the timed poll waits with
+it; this handler still runs meanwhile, so new copies are recorded and a lost
+clip is restored promptly.
+****************************************************************************/
+static void owner_change(GtkClipboard *clip, GdkEventOwnerChange *event, gpointer data)
+{
+	if(2 != ignore_clipboard && (CMODE_ALL & cmd_mode))
+		update_clipboard(clip, NULL, H_MODE_CHECK);
 }
 /* Called when execution action exits */
 static void action_exit(GPid pid, gint status, gpointer data)
@@ -2350,6 +2362,8 @@ static void parcellite_init()
 		}
 	}
 	
+  g_signal_connect(primary, "owner-change", G_CALLBACK(owner_change), NULL);
+  g_signal_connect(clipboard, "owner-change", G_CALLBACK(owner_change), NULL);
   g_timeout_add(CHECK_INTERVAL, check_clipboards_tic, NULL);  
 #ifdef HAVE_APPINDICATOR 
 	/* This closes bug 118, menu showing up at launch*/
