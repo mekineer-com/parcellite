@@ -866,6 +866,8 @@ static void edit_selected(GtkMenuItem *menu_item, gpointer user_data)
 				}
 					
 	      history_list = g_list_delete_link(history_list, element);
+				if (get_pref_int32("save_history"))
+					save_history();
 				if(NULL != ntext)/**set clipboards to next entry FIXME: Need logic here as to which clip(s) to update.  */
 	      	update_clipboards(ntext, H_MODE_LIST);
 			}else {/**Text is not blank  */
