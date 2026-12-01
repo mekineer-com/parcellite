@@ -456,7 +456,6 @@ gchar *update_clipboard(GtkClipboard *clip,gchar *intext,  gint mode)
 				DTRACE(g_fprintf(stderr,"set to '%s'\n",*existing));  
 				_update_clipboard(clip, *existing,NULL,1,mode|H_MODE_EMPTY_MASK);
 	    	/*gtk_clipboard_set_text(clip, *existing, -1); */
-				last=*existing;
 			}	else
 				DTRACE(g_fprintf(stderr,"Left Null\n"));  
 			return *existing;
@@ -496,9 +495,8 @@ gchar *update_clipboard(GtkClipboard *clip,gchar *intext,  gint mode)
 			}
 				
 		}
-		/* The first read can see the same copy that was saved before restart. */
-		if (last && !(mode == H_MODE_CHECK && read == 1 && history_list &&
-		              !p_strcmp(last, ((struct history_item *)history_list->data)->text)))
+		if (last && !(mode == H_MODE_CHECK && read == 1 && intext &&
+		              !p_strcmp(last, intext)))
 			append_item(last,current_on_top?HIST_DEL|HIST_CHECKDUP|HIST_KEEP_FLAGS:0,0,CLIP_TYPE_TEXT);
 		g_free(changed);
 		changed=NULL;
@@ -646,9 +644,15 @@ void check_clipboards(gint mode)
 				break;
 		}
 	}
-	ptext=update_clipboard(primary, NULL, H_MODE_CHECK);
+	/* Both startup reads compare against the same history head. */
+	gchar *saved = NULL;
+	if (history_list && ((use_primary && !clipboard_revision[TRUE]) ||
+	                     (use_copy && !clipboard_revision[FALSE])))
+		saved = g_strdup(((struct history_item *)history_list->data)->text);
+	ptext=update_clipboard(primary, saved, H_MODE_CHECK);
 	guint primary_revision = clipboard_revision[TRUE];
-	ctext=update_clipboard(clipboard, NULL, H_MODE_CHECK);
+	ctext=update_clipboard(clipboard, saved, H_MODE_CHECK);
+	g_free(saved);
 
 	/* A nested clipboard write may have freed ptext during the second read. */
 	if (synchronize && primary_revision == clipboard_revision[TRUE] &&
