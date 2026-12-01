@@ -2400,11 +2400,11 @@ static void parcellite_init()
 		if(NULL != history_list){
 			struct history_item *c;
 			c=(struct history_item *)(history_list->data);	
-			/**like recovery, leave images and other non-text content alone  */
+			/* Restore each empty selection without treating it as a new copy to sync. */
 			if(use_primary && !content_exists(primary))
-				update_clipboard(primary,c->text,H_MODE_RESTORE);
+				_update_clipboard(primary, c->text, &primary_text, 1, H_MODE_RESTORE);
 			if(use_copy && !content_exists(clipboard))
-				update_clipboard(clipboard,c->text,H_MODE_RESTORE);
+				_update_clipboard(clipboard, c->text, &clipboard_text, 1, H_MODE_RESTORE);
 		}
 	}
 	
