@@ -25,6 +25,9 @@ typedef unsigned GdkModifierType;
 static int primary_token, clipboard_token;
 static GtkClipboard *primary = &primary_token, *clipboard = &clipboard_token;
 static int ignore_clipboard, use_primary = 1, use_copy = 1, restore_empty;
+#define CMODE_PRI 1
+#define CMODE_CLI 2
+static int cmd_mode = CMODE_PRI | CMODE_CLI;
 static int current_on_top, writes, reads, appends, guard;
 static char *delivered;
 static uintptr_t freed_address;

@@ -25,7 +25,8 @@ struct history_item { char *text; };
 static int use_copy = 1, use_primary = 1;
 static void *clipboard, *primary;
 static int mode, finished;
-static void *find_h_item(GList *a, void *b, GList *c) { return NULL; }
+typedef GList GtkWidget;
+static GList *history_menu_element(GtkWidget *item) { return item; }
 static char *p_strdup(const char *s) { return g_strdup(s); }
 static void update_clipboard(void *a, char *b, int c) {}
 static int get_pref_int32(const char *name) {
