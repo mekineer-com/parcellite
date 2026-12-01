@@ -2333,10 +2333,10 @@ static void parcellite_init()
 			struct history_item *c;
 			c=(struct history_item *)(history_list->data);	
 			/**like recovery, leave images and other non-text content alone  */
-			if(!content_exists(primary))
-				update_clipboard(primary,c->text,H_MODE_LIST);
-			if(!content_exists(clipboard))
-				update_clipboard(clipboard,c->text,H_MODE_LIST);
+			if(use_primary && !content_exists(primary))
+				update_clipboard(primary,c->text,H_MODE_RESTORE);
+			if(use_copy && !content_exists(clipboard))
+				update_clipboard(clipboard,c->text,H_MODE_RESTORE);
 		}
 	}
 	
