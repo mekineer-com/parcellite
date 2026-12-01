@@ -660,9 +660,9 @@ void check_clipboards(gint mode)
 		last=update_clipboard(NULL, NULL, H_MODE_LAST);
 		if (last) {
 			last = g_strdup(last);
-			if (p_strcmp(ptext, last))
+			if (p_strcmp(primary_text, last))
 				update_clipboard(primary, last, H_MODE_LIST);
-			if (p_strcmp(ctext, last))
+			if (p_strcmp(clipboard_text, last))
 				update_clipboard(clipboard, last, H_MODE_LIST);
 			g_free(last);
 		}
