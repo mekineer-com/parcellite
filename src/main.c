@@ -97,6 +97,7 @@ GtkWidget *hmenu;
 static GtkClipboard* primary;
 static GtkClipboard* clipboard;
 static gchar *primary_text, *clipboard_text;
+static guint clipboard_revision[2];
 struct p_fifo *fifo;
 #ifdef HAVE_APPINDICATOR
 static AppIndicator *indicator=NULL;
@@ -258,8 +259,10 @@ gchar *_update_clipboard (GtkClipboard *clip, gchar *n, gchar **old, int set, in
 		else
 			g_printf("%03x-set%d CLI to '%s'\n",mode,set,n);
 #endif
-		if( set)
+		if (set) {
+			++clipboard_revision[clip == primary];
 			gtk_clipboard_set_text(clip, n, -1);
+		}
 		if(NULL != old ){
 			if( NULL != *old)
 		  	g_free(*old);
@@ -361,7 +364,7 @@ gchar *update_clipboard(GtkClipboard *clip,gchar *intext,  gint mode)
 {
 	/**current/last item in clipboard  */
 	static gchar *last=NULL; /**last text change, for either clipboard  */
-	static guint reads[2];
+	guint *revision = &clipboard_revision[clip == primary];
 	guint read;
 	int mod;
 	gchar **existing, *changed=NULL;
@@ -432,10 +435,10 @@ gchar *update_clipboard(GtkClipboard *clip,gchar *intext,  gint mode)
 		goto done;
 	}
 	/**check for lost contents and restore if lost */
-	read=++reads[clip==primary];
+	read = ++*revision;
 	changed=is_clipboard_empty(clip);
-	/* GTK dispatches other clipboard reads while waiting for the owner. */
-	if(read != reads[clip==primary]){
+	/* GTK may dispatch a newer read or write while waiting for the owner. */
+	if (read != *revision) {
 		g_free(changed);
 		goto checked;
 	}
@@ -448,7 +451,7 @@ gchar *update_clipboard(GtkClipboard *clip,gchar *intext,  gint mode)
 		if(NULL != *existing && 1 == restore_empty) {
 			DTRACE(g_fprintf(stderr,"%sclp empty, ",clip==clipboard?"CLI":"PRI"));
 			/* Only recover lost contents if there isn't any other type of content in the clipboard */
-			if (!content_exists(clip) && read == reads[clip==primary]) {
+			if (!content_exists(clip) && read == *revision) {
 				DTRACE(g_fprintf(stderr,"set to '%s'\n",*existing));  
 				_update_clipboard(clip, *existing,NULL,1,mode|H_MODE_EMPTY_MASK);
 	    	/*gtk_clipboard_set_text(clip, *existing, -1); */
@@ -492,7 +495,9 @@ gchar *update_clipboard(GtkClipboard *clip,gchar *intext,  gint mode)
 			}
 				
 		}
-		if(NULL != last)
+		/* The first read can see the same copy that was saved before restart. */
+		if (last && !(mode == H_MODE_CHECK && read == 1 && history_list &&
+		              !p_strcmp(last, ((struct history_item *)history_list->data)->text)))
 			append_item(last,current_on_top?HIST_DEL|HIST_CHECKDUP|HIST_KEEP_FLAGS:0,0,CLIP_TYPE_TEXT);
 		g_free(changed);
 		changed=NULL;
@@ -641,27 +646,22 @@ void check_clipboards(gint mode)
 		}
 	}
 	ptext=update_clipboard(primary, NULL, H_MODE_CHECK);
-	ctext=update_clipboard(clipboard, ptext, H_MODE_CHECK);
-	
-	/*g_printf("pt=%s,ct=%s\n",ptext,ctext); */
-  /* Synchronization */
-  if (synchronize && CMODE_ALL == (CMODE_ALL & cmd_mode))  {
-  
-		if(NULL==ptext && NULL ==ctext)
-			goto done;
+	guint primary_revision = clipboard_revision[TRUE];
+	ctext=update_clipboard(clipboard, NULL, H_MODE_CHECK);
+
+	/* A nested clipboard write may have freed ptext during the second read. */
+	if (synchronize && primary_revision == clipboard_revision[TRUE] &&
+	    CMODE_ALL == (CMODE_ALL & cmd_mode) && p_strcmp(ptext, ctext)) {
 		last=update_clipboard(NULL, NULL, H_MODE_LAST);
-		/*g_printf("pt=%s,ct=%s, last=%s\n",ptext,ctext,last);  */
-		if( NULL != last && 0 != p_strcmp(ptext,ctext)){
-			/**last is a copy, of things that may be deallocated  */
-			last=strdup(last);
-			/*g_printf("Update clipb '%s' '%s' to '%s'\n",ptext,ctext,last);  */
-			update_clipboards(last, H_MODE_LIST);
+		if (last) {
+			last = g_strdup(last);
+			if (p_strcmp(ptext, last))
+				update_clipboard(primary, last, H_MODE_LIST);
+			if (p_strcmp(ctext, last))
+				update_clipboard(clipboard, last, H_MODE_LIST);
 			g_free(last);
 		}
-		  
-	}	
-done:	
-	return;
+	}
 }
 #ifdef HAVE_APPINDICATOR
 /***************************************************************************/
@@ -878,7 +878,7 @@ static void edit_selected(GtkMenuItem *menu_item, gpointer user_data)
 	ignore_clipboard = 0;
 	if (replace_clip) {
 		if (!target && !use_copy)
-			gtk_clipboard_set_text(clipboard, edited, -1);
+			_update_clipboard(clipboard, edited, NULL, 1, H_MODE_RESTORE);
 		else
 			update_clipboard(clipboard, edited, H_MODE_RESTORE);
 	}
