@@ -98,6 +98,7 @@ static GtkClipboard* primary;
 static GtkClipboard* clipboard;
 static gchar *primary_text, *clipboard_text;
 static guint clipboard_revision[2];
+static gboolean copy_pending_sync;
 struct p_fifo *fifo;
 #ifdef HAVE_APPINDICATOR
 static AppIndicator *indicator=NULL;
@@ -387,6 +388,8 @@ gchar *update_clipboard(GtkClipboard *clip,gchar *intext,  gint mode)
 	/** if(H_MODE_CHECK!=mode )	 */
    /*g_printf("HC%d-%c: in %s,ex %s\n",mode,clip==primary?'p':'c',intext,*existing); */
 	if( H_MODE_INIT == mode){
+		if (clip == clipboard)
+			copy_pending_sync = FALSE;
 		if (last == *existing)
 			last = NULL;
 		if(NULL != *existing)
@@ -452,7 +455,10 @@ gchar *update_clipboard(GtkClipboard *clip,gchar *intext,  gint mode)
 		if(NULL != *existing && 1 == restore_empty) {
 			DTRACE(g_fprintf(stderr,"%sclp empty, ",clip==clipboard?"CLI":"PRI"));
 			/* Only recover lost contents if there isn't any other type of content in the clipboard */
-			if (!content_exists(clip) && read == *revision) {
+			if (content_exists(clip)) {
+				if (read == *revision && clip == clipboard)
+					copy_pending_sync = FALSE;
+			} else if (read == *revision) {
 				DTRACE(g_fprintf(stderr,"set to '%s'\n",*existing));  
 				_update_clipboard(clip, *existing,NULL,1,mode|H_MODE_EMPTY_MASK);
 	    	/*gtk_clipboard_set_text(clip, *existing, -1); */
@@ -480,6 +486,8 @@ gchar *update_clipboard(GtkClipboard *clip,gchar *intext,  gint mode)
 				DTRACE(g_fprintf(stderr,"set=%d. c='%s' p='%s'\n",set,changed,processed));
 #endif
 			last=_update_clipboard(clip,processed,existing,set,mode|H_MODE_CHANGED_MASK);
+			if (clip == clipboard && mode == H_MODE_CHECK && synchronize)
+				copy_pending_sync = TRUE;
 		}else {/**restore clipboard - new item is binary/garbage/empty */
 			gchar *d;
 			
@@ -548,6 +556,7 @@ static void clear_all ( gpointer user_data);
 ****************************************************************************/
 void do_command(gchar *buf, gint len)
 {
+	gint stopped = cmd_mode;
 	/**clean whitepsace  */
 	gchar *p, *news=strdup(buf); 
 	p=g_strchomp(news);
@@ -596,6 +605,14 @@ void do_command(gchar *buf, gint len)
 		goto end;
 	}
 end:
+	stopped &= ~cmd_mode;
+	/* A stop command can run while an owner-change read waits in GTK. */
+	if (stopped & CMODE_PRI)
+		++clipboard_revision[TRUE];
+	if (stopped & CMODE_CLI) {
+		++clipboard_revision[FALSE];
+		copy_pending_sync = FALSE;
+	}
 	free(news);
 }
 
@@ -656,9 +673,11 @@ void check_clipboards(gint mode)
 
 	/* A nested clipboard write may have freed ptext during the second read. */
 	if (synchronize && primary_revision == clipboard_revision[TRUE] &&
-	    CMODE_ALL == (CMODE_ALL & cmd_mode) && p_strcmp(ptext, ctext)) {
-		last=update_clipboard(NULL, NULL, H_MODE_LAST);
-		if (last) {
+	    CMODE_ALL == (CMODE_ALL & cmd_mode)) {
+		/* Keep Ctrl+C's priority even if its owner-change callback ran first. */
+		last = copy_pending_sync && ctext ? ctext : update_clipboard(NULL, NULL, H_MODE_LAST);
+		copy_pending_sync = FALSE;
+		if (last && p_strcmp(ptext, ctext)) {
 			last = g_strdup(last);
 			if (p_strcmp(primary_text, last))
 				update_clipboard(primary, last, H_MODE_LIST);
@@ -666,6 +685,8 @@ void check_clipboards(gint mode)
 				update_clipboard(clipboard, last, H_MODE_LIST);
 			g_free(last);
 		}
+	} else if (!synchronize) {
+		copy_pending_sync = FALSE;
 	}
 }
 #ifdef HAVE_APPINDICATOR
@@ -724,7 +745,7 @@ selection, and only explicit copies should be recorded at once.
 ****************************************************************************/
 static void owner_change(GtkClipboard *clip, GdkEventOwnerChange *event, gpointer data)
 {
-	if(CMODE_ALL & cmd_mode)
+	if(CMODE_CLI & cmd_mode)
 		update_clipboard(clip, NULL, H_MODE_CHECK);
 }
 /* Called when execution action exits */
