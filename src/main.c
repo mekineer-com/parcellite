@@ -1865,6 +1865,7 @@ static gboolean show_history_tooltip(gpointer data)
   above = MAX(0, pointer_y - monitor.y - 1);
   /* Cap the preview, never the saved clip, and leave the pointer uncovered. */
   gtk_label_set_text(GTK_LABEL(label), g_object_get_data(G_OBJECT(label), "full-preview"));
+  gtk_widget_ensure_style(label);
   PangoLayout *layout = gtk_widget_create_pango_layout(label, gtk_label_get_text(GTK_LABEL(label)));
   pango_layout_set_wrap(layout, PANGO_WRAP_WORD_CHAR);
   pango_layout_set_width(layout, MIN(600, monitor.width - 6) * PANGO_SCALE);
