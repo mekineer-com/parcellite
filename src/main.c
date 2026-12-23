@@ -1188,12 +1188,11 @@ static void show_about_dialog(GtkMenuItem *menu_item, gpointer user_data)
 /* Called when Preferences is selected from right-click menu */
 static void preferences_selected(GtkMenuItem *menu_item, gpointer user_data)
 {
-  /* This helps prevent multiple instances */
-  if (!gtk_grab_get_current()){
-		 /* Show the preferences dialog */
+  GtkWidget *active = gtk_grab_get_current();
+  if (!active)
     show_preferences(0);
-	}
-
+  else if (GTK_IS_DIALOG(active))
+    gtk_window_present(GTK_WINDOW(active));
 }
 
 /* Called when Quit is selected from right-click menu */

@@ -1039,7 +1039,7 @@ int add_section(int sec, GtkWidget *parent)
 				  gtk_label_set_markup((GtkLabel*)label, _(myprefs[i].desc));
 				  gtk_frame_set_label_widget((GtkFrame*)	myprefs[i].w, label);
 				  alignment = gtk_alignment_new(0.50, 0.50, 1.0, 1.0);
-				  gtk_alignment_set_padding((GtkAlignment*)alignment, 12, 0, 12, 0);
+				  gtk_alignment_set_padding((GtkAlignment*)alignment, 6, 6, 12, 0);
 				  gtk_container_add((GtkContainer*)	myprefs[i].w, alignment);
 				  vbox = gtk_vbox_new(FALSE, 2);
 				  gtk_container_add((GtkContainer*)alignment, vbox);
@@ -1183,7 +1183,7 @@ void show_preferences(gint tab)
   gtk_label_set_markup((GtkLabel*)label, _("<b>Omitting</b>"));
   gtk_frame_set_label_widget((GtkFrame*)frame, label);
   alignment = gtk_alignment_new(0.50, 0.50, 1.0, 1.0);
-  gtk_alignment_set_padding((GtkAlignment*)alignment, 12, 0, 12, 0);
+  gtk_alignment_set_padding((GtkAlignment*)alignment, 6, 6, 12, 0);
   gtk_container_add((GtkContainer*)frame, alignment);
   vbox = gtk_vbox_new(FALSE, 2);
   gtk_container_add((GtkContainer*)alignment, vbox);
@@ -1299,7 +1299,7 @@ void show_preferences(gint tab)
   gtk_label_set_markup((GtkLabel*)label, _("<b>Hotkeys</b>"));
   gtk_frame_set_label_widget((GtkFrame*)frame, label);
   alignment = gtk_alignment_new(0.50, 0.50, 1.0, 1.0);
-  gtk_alignment_set_padding((GtkAlignment*)alignment, 12, 0, 12, 0);
+  gtk_alignment_set_padding((GtkAlignment*)alignment, 6, 6, 12, 0);
   gtk_container_add((GtkContainer*)frame, alignment);
   vbox = gtk_vbox_new(FALSE, 2);
   gtk_container_add((GtkContainer*)alignment, vbox);
