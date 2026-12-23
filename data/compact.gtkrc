@@ -1,0 +1,14 @@
+# For GTK 2, append this file to GTK2_RC_FILES when launching Parcellite.
+gtk-font-name = "Sans 9"
+style "compact-menu" {
+  ythickness = 1
+  font_name = "Sans 9"
+}
+widget_class "*<GtkMenuItem>*" style : highest "compact-menu"
+widget "gtk-tooltip.*" style : highest "compact-menu"
+style "prefs-only" {
+  ythickness = 1
+  GtkButton::inner-border = {4, 4, 1, 1}
+  GtkEntry::inner-border = {4, 4, 1, 1}
+}
+widget_class "*<GtkDialog>.<GtkVBox>.<GtkNotebook>*" style : highest "prefs-only"

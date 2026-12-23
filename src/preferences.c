@@ -997,6 +997,16 @@ int update_pref_widgets( void)
 	return rtn;
 }
 /***************************************************************************/
+/* Keep the theme's checkbox width and label gap; trim only spare row height. */
+static void compact_toggle_row(GtkWidget *button, GtkRequisition *size, gpointer data)
+{
+    GtkRequisition label;
+    gint indicator;
+    gtk_widget_get_child_requisition(gtk_bin_get_child(GTK_BIN(button)), &label);
+    gtk_widget_style_get(button, "indicator-size", &indicator, NULL);
+    size->height = MIN(size->height, MAX(indicator, label.height + 6));
+}
+
 /** .
 \n\b Arguments:
 section is the section to add, parent is the box to put it in.
@@ -1038,6 +1048,7 @@ int add_section(int sec, GtkWidget *parent)
 				break;
 			case PREF_TYPE_TOGGLE:
 				myprefs[i].w=gtk_check_button_new_with_mnemonic(_(myprefs[i].desc));
+				g_signal_connect_after(myprefs[i].w, "size-request", G_CALLBACK(compact_toggle_row), NULL);
 				packit=myprefs[i].w;	
 				break;
 			
